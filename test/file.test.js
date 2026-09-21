@@ -58,12 +58,14 @@ test('saveData uses one account-scoped writer and preserves write order', () => 
   const second = { second: { version: 'poi-h-v1', fleets: [] } }
   saveData(first)
   saveData(second)
+  // Deleting the last record empties the store; that has to be written too.
   saveData({})
 
   assert.equal(writerCount, 1)
   assert.deepEqual(writes, [
     { path: '/appdata/hensei-nikki/42.json', contents: JSON.stringify(first) },
     { path: '/appdata/hensei-nikki/42.json', contents: JSON.stringify(second) },
+    { path: '/appdata/hensei-nikki/42.json', contents: '{}' },
   ])
 
   writeError = new Error('write failed')

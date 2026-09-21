@@ -11,6 +11,7 @@ const savedFiles = []
 const importedFiles = []
 const exportedFiles = []
 let unloaded = 0
+let storeState = { 'poi-plugin-hensei-nikki': { initStatus: { init: false } } }
 
 class ReactComponent {
   constructor(props) {
@@ -71,7 +72,7 @@ Module._load = function load(request, parent, isMain) {
   if (request === 'views/create-store') return {
     store: {
       dispatch: (action) => dispatches.push(action),
-      getState: () => ({}),
+      getState: () => storeState,
       subscribe: () => () => {},
     },
   }
@@ -99,6 +100,7 @@ Module._load = function load(request, parent, isMain) {
     __: (value) => value,
     exportRecordsFile: (filename, data, onError) => exportedFiles.push({ filename, data, onError }),
     henseiDataSelector: (state) => state['poi-plugin-hensei-nikki'].henseiData,
+    initStatusSelector: (state) => state['poi-plugin-hensei-nikki'].initStatus,
     saveData: (data) => saved.push(data),
     loadImportFile: (filename) => {
       importedFiles.push(filename)
@@ -160,8 +162,19 @@ test('host entry renders the view and exercises reducer initialization plus pers
 
   entry.pluginDidLoad()
   assert.deepEqual(dispatches.at(-1), { type: '@@poi-plugin-hensei-nikki@init' })
+
+  // Before the records are loaded, nothing may be written over the saved file.
+  observed[0].callback(() => {}, { data: {} }, undefined)
+  assert.deepEqual(saved, [])
+
+  storeState = { 'poi-plugin-hensei-nikki': { initStatus: { init: true } } }
   observed[0].callback(() => {}, { data: { saved: { version: 'poi-h-v1', fleets: [] } } }, undefined)
   assert.deepEqual(saved, [{ saved: { version: 'poi-h-v1', fleets: [] } }])
+
+  // Deleting the last record leaves no records, and that has to reach disk.
+  observed[0].callback(() => {}, { data: {} }, undefined)
+  assert.deepEqual(saved.at(-1), {})
+
   entry.pluginWillUnload()
   assert.equal(unloaded, 1)
 })
