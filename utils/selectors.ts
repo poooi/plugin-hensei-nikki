@@ -25,16 +25,13 @@ export interface HenseiDataSelection {
   data?: HenseiState['henseiData']['data']
 }
 
-interface ApiSlotList extends Array<Identifier> {
-  ex?: Identifier
-}
-
 export interface ShipInfo {
   name: string
   type: string
   saku?: number | null
   lv?: number | null
-  slots: SlotList | ApiSlotList
+  slots: SlotList | Identifier[]
+  exSlot?: Slot | Identifier
 }
 
 export interface EquipInfo {
@@ -87,6 +84,7 @@ export const getShipInfoByData = memoize((id: Identifier, ship: FleetShip): Sele
       saku: ship.saku,
       lv: ship.lv,
       slots: ship.slots,
+      exSlot: ship.exSlot,
     })))
 
 export const getShipInfoByApi = memoize((id: Identifier): Selector<HenseiHostRootState, ShipInfo> =>
@@ -94,15 +92,11 @@ export const getShipInfoByApi = memoize((id: Identifier): Selector<HenseiHostRoo
     shipDataSelectorFactory(id),
     constSelector,
   ], ([ship, constantShip], { $shipTypes }) => {
-    const slots: ApiSlotList = []
-    if (ship) {
-      slots.push(...ship.api_slot)
-      if (ship.api_slot_ex) {
-        const extra = slots.pop()
-        slots.ex = extra
-      }
-    }
+    const slots: Identifier[] = ship ? ship.api_slot.filter((slotId) => slotId > 0) : []
+    // api_slot_ex is an equipment instance id; 0 means none and -1 means locked.
+    const exSlot = ship && ship.api_slot_ex > 0 ? ship.api_slot_ex : undefined
     return {
+      exSlot,
       name: getI18n((constantShip || { api_name: '' }).api_name),
       lv: ship ? ship.api_lv : 0,
       saku: ship ? ship.api_sakuteki[0] : undefined,

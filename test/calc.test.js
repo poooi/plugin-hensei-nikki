@@ -56,8 +56,19 @@ test('legacy and third-party code conversion keeps fleet shape', () => {
 test('API conversion preserves zero slots and extra slots', () => {
   const fleets = [[{ id: 1 }, { id: -1 }]]
   const ships = { 1: { api_ship_id: 101, api_lv: 40, api_sakuteki: [12], api_soku: 10, api_slot: [2, 0], api_slot_ex: 3 } }
-  const equips = { 2: { api_slotitem_id: 202, api_level: 0, api_alv: 0 } }
-  assert.deepEqual(getHenseiDataByApi(fleets, ships, equips), [[{ id: 101, lv: 40, saku: 12, slots: Object.assign([{ id: 202, lv: 0 }], { ex: { id: 3 } }), soku: 10 }]])
+  const equips = { 2: { api_slotitem_id: 202, api_level: 0, api_alv: 0 }, 3: { api_slotitem_id: 203, api_level: 5, api_alv: 0 } }
+  const converted = getHenseiDataByApi(fleets, ships, equips)
+  assert.deepEqual(converted, [[{ id: 101, lv: 40, saku: 12, slots: [{ id: 202, lv: 0 }], exSlot: { id: 203, lv: 5 }, soku: 10 }]])
+  // The extra slot has to survive the JSON round trip used for on-disk records.
+  assert.deepEqual(JSON.parse(JSON.stringify(converted)), converted)
+})
+
+test('extra slots survive third-party export and re-import', () => {
+  const fleet = [{ id: 101, lv: 40, slots: [{ id: 202, lv: 0 }], exSlot: { id: 203, lv: 5, alv: 7 } }]
+  const exported = dataToThirdparty([fleet])
+  assert.deepEqual(exported.f1.s1.items.ix, { id: 203, rf: 5, mas: 7 })
+  const [imported] = getHenseiDataByCode(exported)
+  assert.deepEqual(imported[0].exSlot, { id: 203, lv: 5, alv: 7 })
 })
 
 test('calculations preserve zero and reconnaissance formula results', () => {

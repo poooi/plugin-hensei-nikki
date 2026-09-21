@@ -13,13 +13,14 @@ const Overlay = styled.div`
 export interface SlotProps {
   slotId: Identifier
   slot: Slot | Identifier
+  extra?: boolean
 }
 
-export function SlotItem({ slotId, slot }: SlotProps): JSX.Element {
+export function SlotItem({ slotId, slot, extra = false }: SlotProps): JSX.Element {
   const { name, iconId, lv, alv }: EquipInfo = equipInfoSelector(slotId, slot)(window.getStore())
   const hasImprovement = Boolean(lv || (alv !== null && alv !== undefined && alv >= 1 && alv <= 7))
   return (
-    <div className="slotitem-container">
+    <div className={extra ? 'slotitem-container slotitem-extra' : 'slotitem-container'}>
       <SlotitemIcon className="slotitem-img" slotitemId={iconId} />
       <Popover
         position={Position.BOTTOM}
@@ -48,7 +49,7 @@ export interface ShipProps {
 }
 
 export default function Ship({ shipId, ship }: ShipProps): JSX.Element {
-  const { lv, name, type, slots }: ShipInfo = shipInfoSelector(shipId, ship)(window.getStore())
+  const { lv, name, type, slots, exSlot }: ShipInfo = shipInfoSelector(shipId, ship)(window.getStore())
   return (
     <div className="ship-item">
       <span className="ship-name">{name}</span>
@@ -62,6 +63,14 @@ export default function Ship({ shipId, ship }: ShipProps): JSX.Element {
           const slotId = typeof slot === 'object' ? slot.id : slot
           return <SlotItem key={index} slotId={slotId} slot={slot} />
         })}
+        {exSlot !== undefined && (
+          <SlotItem
+            key="ex"
+            slotId={typeof exSlot === 'object' ? exSlot.id : exSlot}
+            slot={exSlot}
+            extra
+          />
+        )}
       </div>
     </div>
   )

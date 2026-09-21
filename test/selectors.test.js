@@ -76,7 +76,8 @@ test('API selectors retain live host slot and equipment relationships', () => {
     lv: 40,
     saku: 8,
     type: 'translated:destroyer',
-    slots: Object.assign([201], { ex: 0 }),
+    slots: [201],
+    exSlot: 3,
   })
   assert.deepEqual(getEquipInfoByApi(201)(state), { name: 'gun', iconId: 3, lv: 4, alv: 2 })
 })
@@ -89,6 +90,7 @@ test('presentation selectors keep partial host records renderable', () => {
     saku: undefined,
     type: 'translated:',
     slots: [],
+    exSlot: undefined,
   })
   assert.deepEqual(getEquipInfoByApi(999)(state), {
     name: '',
