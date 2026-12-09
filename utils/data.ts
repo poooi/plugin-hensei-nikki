@@ -23,7 +23,8 @@ export function dataFilter(
         if (!ship) return false
         const constantShip = $ships[String(ship.id)]
         const shipMatches = constantShip && isMatch(keyword, getI18n(constantShip.api_name))
-        const equipmentMatches = ship.slots.some((slot) => {
+        const slots = ship.exSlot ? [...ship.slots, ship.exSlot] : ship.slots
+        const equipmentMatches = slots.some((slot) => {
           const constantEquip = $equips[String(slot.id)]
           return Boolean(constantEquip && isMatch(keyword, getI18n(constantEquip.api_name)))
         })

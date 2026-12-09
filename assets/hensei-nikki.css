@@ -31,6 +31,14 @@
   width: 20px;
   height: 20px;
 }
+#HenseiNikki .slotitem-container.slotitem-extra::before {
+  content: "+";
+  flex: none;
+  align-self: center;
+  font-size: 80%;
+  opacity: 0.7;
+  margin-right: 1px;
+}
 #HenseiNikki .ship-item {
   display: flex;
   margin: 5px 0 0 10px;

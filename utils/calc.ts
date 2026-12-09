@@ -6,14 +6,16 @@ export interface Slot {
   alv?: number | null
 }
 
-export interface ExtraSlot { id: Identifier }
-export interface SlotList extends Array<Slot> { ex?: ExtraSlot }
+export type SlotList = Slot[]
 export interface FleetShip {
   id: Identifier
   lv?: number | null
   saku?: number | null
   soku?: number | null
   slots: SlotList
+  // The reinforcement expansion slot. It is a sibling of `slots` rather than a
+  // property hung off that array, so it survives JSON.stringify and array maps.
+  exSlot?: Slot
 }
 export type Fleet = Array<FleetShip | undefined>
 export interface SavedFleetData {
@@ -90,7 +92,9 @@ function isSlot(value: unknown): value is Slot {
 }
 function isFleet(value: unknown): value is Fleet {
   return Array.isArray(value)
-    && value.every((ship) => ship === undefined || (isRecord(ship) && isIdentifier(ship.id) && isSlotList(ship.slots)))
+    && value.every((ship) => ship === undefined
+      || (isRecord(ship) && isIdentifier(ship.id) && isSlotList(ship.slots)
+        && (ship.exSlot === undefined || isSlot(ship.exSlot))))
 }
 function isSlotList(value: unknown): value is SlotList {
   return Array.isArray(value) && value.every(isSlot)
@@ -137,29 +141,28 @@ function oldVer(data: unknown[]): Array<Fleet | undefined> {
   } else throw new TypeError('unsupported legacy data depth')
   return fleets
 }
-function newSlots(value: unknown): SlotList {
+function newSlot(value: unknown): Slot | undefined {
+  if (!isRecord(value) || !value.id) return undefined
+  const slot: Slot = { id: requireIdentifier(value.id, 'third-party slot id') }
+  if (value.rf) slot.lv = requireNumber(value.rf, 'third-party improvement')
+  if (value.rp) slot.alv = requireNumber(value.rp, 'third-party proficiency')
+  if (value.mas) slot.alv = requireNumber(value.mas, 'third-party proficiency')
+  return slot
+}
+function newSlots(value: unknown): { slots: SlotList; exSlot?: Slot } {
   const data = requireRecord(value, 'third-party items')
-  const slots = range(4).map((index) => {
-    const raw = data[`i${index}`]
-    if (isRecord(raw) && raw.id) {
-      const slot: Slot = { id: requireIdentifier(raw.id, 'third-party slot id') }
-      if (raw.rf) slot.lv = requireNumber(raw.rf, 'third-party improvement')
-      if (raw.rp) slot.alv = requireNumber(raw.rp, 'third-party proficiency')
-      if (raw.mas) slot.alv = requireNumber(raw.mas, 'third-party proficiency')
-      return slot
-    }
-    return undefined
-  })
-  const slotList: SlotList = slots.filter((slot): slot is Slot => Boolean(slot))
-  if (isRecord(data.ix)) slotList.ex = { id: requireIdentifier(data.ix.id, 'third-party extra slot id') }
-  return slotList
+  const slots = compact(range(4).map((index) => newSlot(data[`i${index}`])))
+  return { slots, exSlot: newSlot(data.ix) }
 }
 function newFleet(value: unknown): Fleet {
   const data = requireRecord(value, 'third-party fleet')
   return range(6).map((index) => {
     const raw = data[`s${index}`]
     if (isRecord(raw) && Object.keys(raw).length) {
-      return { id: requireIdentifier(raw.id, 'third-party ship id'), lv: typeof raw.lv === 'number' ? raw.lv : null, slots: newSlots(raw.items) }
+      const { slots, exSlot } = newSlots(raw.items)
+      const ship: FleetShip = { id: requireIdentifier(raw.id, 'third-party ship id'), lv: typeof raw.lv === 'number' ? raw.lv : null, slots }
+      if (exSlot) ship.exSlot = exSlot
+      return ship
     }
     return undefined
   })
@@ -302,9 +305,20 @@ export function getHenseiDataByApi(fleets: unknown, ships: unknown, equips: unkn
     const ref = requireRecord(rawRef, 'API ship reference'); if (ref.id === -1) return undefined
     const ship = requireRecord(shipIndex[String(ref.id)], 'API ship'); const apiSlots = requireArray(ship.api_slot, 'API slots').map((id) => requireNumber(id, 'API slot id'))
     const apiSaku = requireArray(ship.api_sakuteki, 'API reconnaissance').map((value) => requireNumber(value, 'API reconnaissance'))
-    const slots: SlotList = compact(apiSlots.map((slotId) => { if (slotId <= 0) return undefined; const equip = requireRecord(equipIndex[String(slotId)], 'API equipment'); const slot: Slot = { id: requireIdentifier(equip.api_slotitem_id, 'API equipment id'), lv: requireNumber(equip.api_level, 'API equipment level') }; if (equip.api_alv) slot.alv = requireNumber(equip.api_alv, 'API proficiency'); return slot }))
-    const extra = requireNumber(ship.api_slot_ex, 'API extra slot'); if (extra > 0) slots.ex = { id: extra }
-    return { id: requireIdentifier(ship.api_ship_id, 'API ship id'), lv: requireNumber(ship.api_lv, 'API level'), saku: requireNumber(apiSaku[0], 'API reconnaissance'), slots, soku: requireNumber(ship.api_soku, 'API speed') }
+    const apiSlot = (slotId: number): Slot | undefined => {
+      if (slotId <= 0) return undefined
+      const equip = requireRecord(equipIndex[String(slotId)], 'API equipment')
+      const slot: Slot = { id: requireIdentifier(equip.api_slotitem_id, 'API equipment id'), lv: requireNumber(equip.api_level, 'API equipment level') }
+      if (equip.api_alv) slot.alv = requireNumber(equip.api_alv, 'API proficiency')
+      return slot
+    }
+    const slots: SlotList = compact(apiSlots.map(apiSlot))
+    // api_slot_ex is an equipment instance id like api_slot entries; 0 means no
+    // expansion slot and -1 means the slot is not unlocked yet.
+    const exSlot = apiSlot(requireNumber(ship.api_slot_ex, 'API extra slot'))
+    const result: FleetShip = { id: requireIdentifier(ship.api_ship_id, 'API ship id'), lv: requireNumber(ship.api_lv, 'API level'), saku: requireNumber(apiSaku[0], 'API reconnaissance'), slots, soku: requireNumber(ship.api_soku, 'API speed') }
+    if (exSlot) result.exSlot = exSlot
+    return result
   }))))
 }
 
@@ -315,7 +329,9 @@ export function dataToThirdparty(oldData: Array<Fleet | undefined>): UnknownReco
     if (fleet) fleet.forEach((ship, shipIndex) => {
       if (!ship) throw new TypeError('fleet contains an empty ship')
       const items: UnknownRecord = {}; const outputShip: UnknownRecord = { id: ship.id, lv: ship.lv, luck: -1, items }
-      ship.slots.forEach((slot, slotIndex) => { const outputSlot: UnknownRecord = { id: slot.id, rf: slot.lv }; if (slot.alv) outputSlot.mas = slot.alv; items[`i${slotIndex + 1}`] = outputSlot })
+      const toThirdpartySlot = (slot: Slot): UnknownRecord => { const outputSlot: UnknownRecord = { id: slot.id, rf: slot.lv }; if (slot.alv) outputSlot.mas = slot.alv; return outputSlot }
+      ship.slots.forEach((slot, slotIndex) => { items[`i${slotIndex + 1}`] = toThirdpartySlot(slot) })
+      if (ship.exSlot) items.ix = toThirdpartySlot(ship.exSlot)
       outputFleet[`s${shipIndex + 1}`] = outputShip
     })
     result[`f${fleetIndex + 1}`] = outputFleet
