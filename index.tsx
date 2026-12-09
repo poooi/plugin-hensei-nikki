@@ -14,7 +14,7 @@ import {
 import styled from 'styled-components'
 
 import { reducer, onImportFile } from './redux'
-import { __, exportRecordsFile, henseiDataSelector, saveData, loadImportFile } from './utils'
+import { __, exportRecordsFile, henseiDataSelector, initStatusSelector, saveData, loadImportFile } from './utils'
 import ImportModule from './containers/import-module'
 import DataModule from './containers/data-module'
 
@@ -139,9 +139,11 @@ let unsubscribe: (() => void) | undefined
 
 export function pluginDidLoad(): void {
   unsubscribe = observe(store, [observer(
+    // Keep observing the henseiData slice itself: it keeps its identity across
+    // unrelated store changes, so the effect only runs when records change.
     henseiDataSelector,
     (_dispatch, current) => {
-      if (current.data) saveData(current.data)
+      if (current.data && initStatusSelector(store.getState()).init) saveData(current.data)
     },
   )])
   store.dispatch({ type: '@@poi-plugin-hensei-nikki@init' })

@@ -10,7 +10,10 @@ const DATA_PATH = join(PLUGIN_PATH, `${memberId}.json`)
 const fileWriter = new FileWriter()
 
 export function saveData(data: SavedDataRecords): void {
-  if (!data || !Object.keys(data).length) return
+  // An empty record set is a legitimate state (the user deleted the last
+  // record), so it has to be written. Callers are responsible for not saving
+  // before loadData has populated the store.
+  if (!data) return
   fileWriter.write(DATA_PATH, JSON.stringify(data))
 }
 
