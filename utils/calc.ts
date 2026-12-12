@@ -139,7 +139,8 @@ function oldVer(data: unknown[]): Array<Fleet | undefined> {
 }
 function newSlots(value: unknown): SlotList {
   const data = requireRecord(value, 'third-party items')
-  const slots = range(4).map((index) => {
+  // Ships have up to five regular slots (i1-i5); the expansion slot is `ix`.
+  const slots = range(5).map((index) => {
     const raw = data[`i${index}`]
     if (isRecord(raw) && raw.id) {
       const slot: Slot = { id: requireIdentifier(raw.id, 'third-party slot id') }

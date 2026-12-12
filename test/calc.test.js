@@ -60,6 +60,14 @@ test('API conversion preserves zero slots and extra slots', () => {
   assert.deepEqual(getHenseiDataByApi(fleets, ships, equips), [[{ id: 101, lv: 40, saku: 12, slots: Object.assign([{ id: 202, lv: 0 }], { ex: { id: 3 } }), soku: 10 }]])
 })
 
+test('third-party import keeps the fifth regular slot', () => {
+  const slots = [1, 2, 3, 4, 5].map((id) => ({ id: 200 + id, lv: id }))
+  const exported = dataToThirdparty([[{ id: 101, lv: 99, slots }]])
+  assert.deepEqual(exported.f1.s1.items.i5, { id: 205, rf: 5 })
+  const [imported] = getHenseiDataByCode(exported)
+  assert.deepEqual(imported[0].slots, slots)
+})
+
 test('calculations preserve zero and reconnaissance formula results', () => {
   const equips = {
     10: { api_baku: 0, api_houk: 0, api_houm: 0, api_saku: 4, api_type: [0, 0, 10, 9], api_tyku: 0 },
