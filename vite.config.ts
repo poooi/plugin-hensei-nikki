@@ -77,21 +77,7 @@ export default defineConfig({
     trailingComma: 'all',
   },
   lint: {
-    ignorePatterns: [
-      'shims/**',
-      'index.js',
-      'index.js.map',
-      '.eslintrc.js',
-      'assets/**',
-      'components/**',
-      'containers/**',
-      'redux/**',
-      'utils/**',
-      'types/**',
-      'test/**',
-      'scripts/**',
-      'index.tsx',
-    ],
+    ignorePatterns: ['shims/**', 'index.js', 'index.js.map'],
   },
   test: {
     include: ['tests/**/*.test.{ts,tsx}'],
