@@ -1,0 +1,18 @@
+interface IConfig {
+  get: <T = any>(path: string, defaultValue: T) => T
+  set: (path: string, value?: any) => void
+}
+
+declare var config: IConfig
+
+interface Window {
+  ROOT: string
+  APPDATA_PATH: string
+  config: IConfig
+  language: string
+  getStore: (path?: string) => any
+  isMain: boolean
+  toast?: (content: string, options?: { type?: string; title?: string }) => void
+  remote?: any
+  toggleModal?: (...args: any[]) => void
+}
