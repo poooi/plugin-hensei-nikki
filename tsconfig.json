@@ -1,16 +1,23 @@
 {
   "compilerOptions": {
-    "target": "ES2018",
-    "module": "CommonJS",
-    "strict": true,
-    "noEmit": false,
-    "declaration": false,
+    "target": "esnext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "jsx": "react",
-    "sourceMap": true,
-    "outDir": ".",
-    "rootDir": ".",
-    "skipLibCheck": false
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true
   },
-  "include": ["index.tsx", "redux/**/*.ts", "utils/**/*.ts", "components/**/*.tsx", "containers/**/*.tsx", "types/**/*.d.ts"],
-  "exclude": ["node_modules"]
+  "include": ["src/**/*", "shims/**/*", "tests/**/*", "vite.config.ts"],
+  "exclude": [
+    "node_modules",
+    ".pnpm-store",
+    ".cache",
+    ".vitest",
+    "storybook-static",
+    "index.js",
+    "index.js.map"
+  ]
 }
